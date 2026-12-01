@@ -1,0 +1,115 @@
+services:
+  postgres-meta:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: orders_meta
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_meta_data:/var/lib/postgresql/data
+      - ./sql/init-meta.sql:/docker-entrypoint-initdb.d/01-init-meta.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orders_meta"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-shard-0:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: orders_shard_0
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_shard_0_data:/var/lib/postgresql/data
+      - ./sql/init-shard.sql:/docker-entrypoint-initdb.d/01-init-shard.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orders_shard_0"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-shard-1:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: orders_shard_1
+    ports:
+      - "5434:5432"
+    volumes:
+      - pg_shard_1_data:/var/lib/postgresql/data
+      - ./sql/init-shard.sql:/docker-entrypoint-initdb.d/01-init-shard.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orders_shard_1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-shard-2:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: orders_shard_2
+    ports:
+      - "5435:5432"
+    volumes:
+      - pg_shard_2_data:/var/lib/postgresql/data
+      - ./sql/init-shard.sql:/docker-entrypoint-initdb.d/01-init-shard.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orders_shard_2"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Local GCS emulator for zero-credential Docker testing.
+  # To use real Google Cloud Storage with ADC instead, unset STORAGE_EMULATOR_HOST
+  # and mount your ADC credentials or deploy with Workload Identity.
+  fake-gcs:
+    image: fsouza/fake-gcs-server:latest
+    command: ["-scheme", "http", "-port", "4443", "-external-url", "http://fake-gcs:4443"]
+    ports:
+      - "4443:4443"
+    volumes:
+      - fake_gcs_data:/storage
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PROCESSING_MODE: ${PROCESSING_MODE:-sync}
+      BATCH_SIZE: ${BATCH_SIZE:-500}
+      GCS_BUCKET_NAME: ${GCS_BUCKET_NAME:-orders-ingestion-bucket}
+      GCS_PROJECT_ID: ${GCS_PROJECT_ID:-local-dev-project}
+      STORAGE_EMULATOR_HOST: ${STORAGE_EMULATOR_HOST:-http://fake-gcs:4443}
+      META_DATABASE_URL: postgresql://postgres:postgres@postgres-meta:5432/orders_meta
+      SHARD_DATABASE_URLS: postgresql://postgres:postgres@postgres-shard-0:5432/orders_shard_0,postgresql://postgres:postgres@postgres-shard-1:5432/orders_shard_1,postgresql://postgres:postgres@postgres-shard-2:5432/orders_shard_2
+    depends_on:
+      postgres-meta:
+        condition: service_healthy
+      postgres-shard-0:
+        condition: service_healthy
+      postgres-shard-1:
+        condition: service_healthy
+      postgres-shard-2:
+        condition: service_healthy
+      fake-gcs:
+        condition: service_started
+
+volumes:
+  pg_meta_data:
+  pg_shard_0_data:
+  pg_shard_1_data:
+  pg_shard_2_data:
+  fake_gcs_data:
