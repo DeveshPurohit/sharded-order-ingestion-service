@@ -37,9 +37,16 @@ export class GcsClient implements StorageProvider {
 
     const apiEndpoint = config.emulatorHost || process.env.STORAGE_EMULATOR_HOST;
 
+    // @google-cloud/storage v7 sets `baseUrl = process.env.STORAGE_EMULATOR_HOST` without `/storage/v1`,
+    // which causes 404s against fake-gcs-server (`/storage/v1/b`). Passing `apiEndpoint` with
+    // STORAGE_EMULATOR_HOST unset sets `baseUrl = ${apiEndpoint}/storage/v1` and disables auth via customEndpoint.
+    if (apiEndpoint && process.env.STORAGE_EMULATOR_HOST) {
+      delete process.env.STORAGE_EMULATOR_HOST;
+    }
+
     this.storage = new Storage({
       ...(config.projectId ? { projectId: config.projectId } : {}),
-      ...(apiEndpoint ? { apiEndpoint } : {}),
+      ...(apiEndpoint ? { apiEndpoint, useAuthWithCustomEndpoint: false } : {}),
     });
   }
 
@@ -102,3 +109,4 @@ export class GcsClient implements StorageProvider {
     }
   }
 }
+

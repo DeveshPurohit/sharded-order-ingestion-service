@@ -27,3 +27,4 @@ export function createLogger(level = process.env.LOG_LEVEL ?? 'info') {
 }
 
 export const logger = createLogger();
+

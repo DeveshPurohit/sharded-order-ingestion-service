@@ -30,3 +30,4 @@ CREATE INDEX IF NOT EXISTS idx_orders_upload_job_id
 -- Supports time-window queries across shards
 CREATE INDEX IF NOT EXISTS idx_orders_order_date
   ON orders (order_date DESC);
+

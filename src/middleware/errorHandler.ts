@@ -52,3 +52,4 @@ export function errorHandler(
     message,
   });
 }
+

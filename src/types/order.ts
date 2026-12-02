@@ -57,3 +57,4 @@ export interface UploadJobRecord {
   completed_at: Date | null;
   updated_at: Date;
 }
+

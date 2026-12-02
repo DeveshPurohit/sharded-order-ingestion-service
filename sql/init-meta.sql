@@ -40,3 +40,4 @@ CREATE TABLE IF NOT EXISTS failed_order_records (
 );
 
 CREATE INDEX IF NOT EXISTS idx_failed_order_records_job_id ON failed_order_records (job_id);
+
